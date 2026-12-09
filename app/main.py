@@ -38,6 +38,14 @@ from mqtt_client import mqtt_bridge
 from commands import command_manager
 from events import event_bus
 
+from config import (
+    TOPIC_PREFIX,
+    OVERHEAT_THRESHOLD,
+    CO2_HIGH_THRESHOLD,
+    OVERLOAD_THRESHOLD,
+    FALL_THRESHOLD,
+)
+
 
 # --------------------------------------------------
 # Application lifecycle
@@ -138,7 +146,19 @@ def require_device(device_id):
 def health():
     return {"status": "ok"}
 
-
+@app.get(f"{API_PREFIX}/dashboard/config")
+def dashboard_config(
+    user: dict = Depends(get_current_user),
+):
+    return {
+        "topic_prefix": TOPIC_PREFIX,
+        "thresholds": {
+            "env:temperature": OVERHEAT_THRESHOLD,
+            "co2:co2": CO2_HIGH_THRESHOLD,
+            "power:power": OVERLOAD_THRESHOLD,
+            "imu:accel_peak": FALL_THRESHOLD,
+        },
+    }
 # --------------------------------------------------
 # 2. Authentication
 # --------------------------------------------------
@@ -266,7 +286,53 @@ def alerts(
         )
     }
 
+# --------------------------------------------------
+# 5-1. Active alerts for dashboard
+# --------------------------------------------------
 
+@app.get(f"{API_PREFIX}/alerts/active")
+def active_alerts(
+    user: dict = Depends(get_current_user),
+):
+    episodes = (
+        mqtt_bridge.alert_engine.get_active_episodes()
+    )
+
+    devices = {
+        device["device_id"]: device
+        for device in list_device_states()
+    }
+
+    items = []
+    unavailable = []
+
+    for episode in episodes:
+        device = devices.get(episode["device_id"])
+
+        if device is None:
+            continue
+
+        items.append({
+            **episode,
+            "room": device["room"],
+            "status": device["status"],
+            "last_seen": device["last_seen"],
+            "confirmed": device["status"] == "online",
+        })
+
+    for device in devices.values():
+        if device["status"] != "online":
+            unavailable.append({
+                "device_id": device["device_id"],
+                "room": device["room"],
+                "type": device["type"],
+                "status": device["status"],
+            })
+
+    return {
+        "items": items,
+        "unavailable": unavailable,
+    }
 # --------------------------------------------------
 # 6. Ventilation commands
 # --------------------------------------------------

@@ -34,6 +34,19 @@ class AlertEngine:
         self.open_doors = {}
         self.lock = threading.RLock()
 
+    def get_active_episodes(self):
+        with self.lock:
+            return [
+                {
+                    "device_id": device_id,
+                    "type": alert_type,
+                    "started_at": episode.started_at,
+                }
+                for (device_id, alert_type), episode
+                in self.episodes.items()
+                if episode.active
+            ]
+
     def _update_episode(
         self,
         alert_type,
