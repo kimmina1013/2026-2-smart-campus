@@ -51,8 +51,10 @@ def parse_json(payload):
     ):
         return None
 
-
 def parse_topic(topic):
+    if not isinstance(topic, str):
+        return None
+
     parts = topic.split("/")
 
     if len(parts) not in (5, 6):
@@ -73,11 +75,18 @@ def parse_topic(topic):
     if device_type not in DEVICE_TYPES:
         return None
 
-    kind = parts[5] if len(parts) == 6 else "data"
+    # Data topics must contain exactly five segments.
+    if len(parts) == 5:
+        kind = "data"
 
-    if kind not in ("data", "status", "ack", "cmd"):
-        return None
+    else:
+        kind = parts[5]
 
+        # Only valid control/status suffixes are allowed.
+        if kind not in ("status", "ack", "cmd"):
+            return None
+
+    # Commands and acknowledgements are only valid for vents.
     if kind in ("ack", "cmd") and device_type != "vent":
         return None
 
@@ -87,6 +96,7 @@ def parse_topic(topic):
         "device_id": device_id,
         "kind": kind,
     }
+
 
 
 def validate_sensor_data(device_type, data):

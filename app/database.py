@@ -10,21 +10,32 @@ def now_ms():
     return time.time_ns() // 1_000_000
 
 
+
 @contextmanager
 def db():
-    conn = sqlite3.connect(str(DB_PATH), timeout=10)
+    conn = sqlite3.connect(
+        str(DB_PATH),
+        timeout=10,
+    )
+
     conn.row_factory = sqlite3.Row
 
     try:
         conn.execute("PRAGMA busy_timeout = 10000")
         conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA synchronous = NORMAL")
+
         yield conn
+
         conn.commit()
+
     except Exception:
         conn.rollback()
         raise
+
     finally:
         conn.close()
+
 
 
 def init_db():
