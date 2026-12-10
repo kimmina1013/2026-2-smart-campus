@@ -1454,30 +1454,35 @@ loadAlerts();
     });
 
     // 이상 상황 경보 수신
-    source.addEventListener("alert", event => {
 
+    source.addEventListener("alert", event => {
         if (!isCurrentSession()) {
             return;
         }
 
         try {
-            state.alerts.set(
-    alert.alert_id,
-    alert
-);
+            const alert = JSON.parse(event.data);
 
-renderSummary();
-
-            if (alert.alert_id == null) {
+            if (
+                !alert ||
+                alert.alert_id == null ||
+                typeof alert.type !== "string" ||
+                typeof alert.device_id !== "string" ||
+                typeof alert.room !== "string" ||
+                typeof alert.message !== "string" ||
+                !Number.isFinite(alert.created_at)
+            ) {
                 return;
             }
 
             state.alerts.set(
-                alert.alert_id,
+                String(alert.alert_id),
                 alert
             );
 
             renderSummary();
+            renderAlerts();
+            loadActiveAlerts();
 
             setText(
                 "last-update",
@@ -1491,6 +1496,7 @@ renderSummary();
             );
         }
     });
+
 
     // 연결 오류 및 자동 재연결
     source.onerror = () => {
