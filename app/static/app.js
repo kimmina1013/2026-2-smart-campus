@@ -699,8 +699,6 @@ function startRefreshTimer() {
         clearInterval(state.refreshTimer);
     }
 
-    loadDashboardConfig();
-
     let refreshRunning = false;
 
     loadDashboardConfig();
@@ -1009,6 +1007,11 @@ async function loadLatestReading(device) {
     const sessionId = state.sessionId;
 
     if (device.last_seen == null) {
+        return;
+    }
+
+    const cached = state.readings.get(device.device_id);
+    if (cached && cached.received_at >= device.last_seen) {
         return;
     }
 
@@ -2127,10 +2130,10 @@ async function loadChartData({ silent = false } = {}) {
         Boolean(state.token);
 
     if (!silent) {
-    chartPoints = [];
-    resetChartSummary();
-    clearSensorChart();
-}
+        chartPoints = [];
+        resetChartSummary();
+        clearSensorChart();
+    }
 
     if (
         !state.token ||
@@ -2139,20 +2142,16 @@ async function loadChartData({ silent = false } = {}) {
         !Number.isFinite(range) ||
         range <= 0
     ) {
-        if (!silent) {
-    setText(
-        "chart-empty",
-        "센서 데이터를 불러오는 중입니다."
-    );
-}
-
+        chartPoints = [];
+        resetChartSummary();
+        clearSensorChart();
+        setText("chart-empty", "표시할 장치를 선택하세요.");
         return;
     }
 
-    setText(
-        "chart-empty",
-        "센서 데이터를 불러오는 중입니다."
-    );
+    if (!silent) {
+        setText("chart-empty", "센서 데이터를 불러오는 중입니다.");
+    }
 
     const to = Date.now();
     const from = Math.max(0, to - range * 1000);
